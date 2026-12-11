@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Glassmorphism Sales Dashboard</title>
+
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+
+<style>
+    * { box-sizing: border-box; }
+
+    body {
+        margin: 0;
+        font-family: "Segoe UI", Arial, sans-serif;
+        background: linear-gradient(135deg, #dff6ff 0%, #c7e9ff 50%, #e8f8ff 100%);
+        min-height: 100vh;
+        color: #0f172a;
+    }
+
+    header {
+        text-align: center;
+        padding: 30px 20px 10px;
+    }
+
+    header h1 {
+        margin: 0;
+        font-size: 2rem;
+        color: #0b2447;
+    }
+
+    header p {
+        margin-top: 8px;
+        color: #355070;
+    }
+
+    .container {
+        max-width: 1600px;
+        margin: auto;
+        padding: 20px;
+    }
+
+    /* Glassmorphism */
+    .glass {
+        background: rgba(255, 255, 255, 0.22);
+        backdrop-filter: blur(18px);
+        -webkit-backdrop-filter: blur(18px);
+        border: 1px solid rgba(255,255,255,0.35);
+        box-shadow: 0 8px 32px rgba(31, 38, 135, 0.18);
+        border-radius: 24px;
+    }
+
+    .upload-box {
+        padding: 24px;
+        margin-bottom: 24px;
+    }
+
+    .upload-box input {
+        margin-top: 14px;
+        padding: 8px;
+        border-radius: 10px;
+        border: 1px solid rgba(255,255,255,0.5);
+        background: rgba(255,255,255,0.35);
+    }
+
+    .kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: 18px;
+        margin-bottom: 24px;
+    }
+
+    .kpi-card {
+        padding: 24px;
+        text-align: center;
+    }
+
+    .kpi-title {
+        font-size: 14px;
+        color: #355070;
+        margin-bottom: 10px;
+    }
+
+    .kpi-value {
+        font-size: 30px;
+        font-weight: 700;
+        color: #0b2447;
+    }
+
+    .chart-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(520px, 1fr));
+        gap: 24px;
+    }
+
+    .chart-card {
+        padding: 40px; /* requested larger chart padding */
+    }
+
+    .chart-title {
+        font-size: 20px;
+        font-weight: 700;
+        margin-bottom: 16px;
+        color: #0b2447;
+        text-align: center;
+    }
+
+    .full-width {
+        grid-column: 1 / -1;
+    }
+
+    /* 40% inner padding effect for charts */
+    .chart-inner {
+        padding-left: 40px;
+        padding-right: 40px;
+    }
+
+    #placeholder {
+        text-align: center;
+        padding: 30px;
+        color: #355070;
+    }
+
+    @media (max-width: 700px) {
+        .chart-grid {
+            grid-template-columns: 1fr;
+        }
+        .chart-card {
+            padding: 22px;
+        }
+        .chart-inner {
+            padding-left: 10px;
+            padding-right: 10px;
+        }
+    }
+</style>
+</head>
+<body>
+
+<header>
+    <h1>❄ Glassmorphism Sales Performance Dashboard</h1>
+    <p>Upload a local JSON sales file to generate the dashboard</p>
+</header>
+
+<div class="container">
+
+    <div class="upload-box glass">
+        <label><strong>Select Sales JSON File</strong></label><br>
+        <input type="file" id="fileInput" accept=".json">
+        <p id="fileInfo"></p>
+    </div>
+
+    <div class="kpi-grid">
+        <div class="kpi-card glass">
+            <div class="kpi-title">Total Sales</div>
+            <div class="kpi-value" id="totalSales">₹0</div>
+        </div>
+        <div class="kpi-card glass">
+            <div class="kpi-title">Total Orders</div>
+            <div class="kpi-value" id="totalOrders">0</div>
+        </div>
+        <div class="kpi-card glass">
+            <div class="kpi-title">Units Sold</div>
+            <div class="kpi-value" id="unitsSold">0</div>
+        </div>
+        <div class="kpi-card glass">
+            <div class="kpi-title">Average Order Value</div>
+            <div class="kpi-value" id="aov">₹0</div>
+        </div>
+    </div>
+
+    <div class="chart-grid">
+        <div class="chart-card glass full-width">
+            <div class="chart-title">Sales Trend</div>
+            <div class="chart-inner">
+                <div id="trendChart"></div>
+            </div>
+        </div>
+
+        <div class="chart-card glass">
+            <div class="chart-title">Sales by Category</div>
+            <div class="chart-inner">
+                <div id="categoryChart"></div>
+            </div>
+        </div>
+
+        <div class="chart-card glass">
+            <div class="chart-title">Payment Method Distribution</div>
+            <div class="chart-inner">
+                <div id="paymentChart"></div>
+            </div>
+        </div>
+
+        <div class="chart-card glass full-width">
+            <div class="chart-title">Regional Performance</div>
+            <div class="chart-inner">
+                <div id="regionChart"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="placeholder" class="glass" style="margin-top:24px;">
+        Upload a JSON file to generate the dashboard.
+    </div>
+
+</div>
+
+<script>
+const fileInput = document.getElementById('fileInput');
+
+fileInput.addEventListener('change', function(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    document.getElementById('fileInfo').textContent = `Loaded: ${file.name}`;
+
+    const reader = new FileReader();
+
+    reader.onload = function(e) {
+        try {
+            const data = JSON.parse(e.target.result);
+
+            if (!Array.isArray(data)) {
+                alert('JSON must contain an array of sales records.');
+                return;
+            }
+
+            generateDashboard(data);
+            document.getElementById('placeholder').style.display = 'none';
+
+        } catch (err) {
+            alert('Invalid JSON file.');
+            console.error(err);
+        }
+    };
+
+    reader.readAsText(file);
+});
+
+function generateDashboard(data) {
+    const totalSales = data.reduce((sum, d) => sum + Number(d.Sales_Amount || 0), 0);
+    const totalOrders = data.length;
+    const unitsSold = data.reduce((sum, d) => sum + Number(d.Quantity || 0), 0);
+    const aov = totalOrders ? totalSales / totalOrders : 0;
+
+    document.getElementById('totalSales').textContent = formatCurrency(totalSales);
+    document.getElementById('totalOrders').textContent = totalOrders.toLocaleString();
+    document.getElementById('unitsSold').textContent = unitsSold.toLocaleString();
+    document.getElementById('aov').textContent = formatCurrency(aov);
+
+    renderTrend(data);
+    renderCategory(data);
+    renderPayment(data);
+    renderRegion(data);
+}
+
+function formatCurrency(value) {
+    return new Intl.NumberFormat('en-IN', {
+        style: 'currency',
+        currency: 'INR',
+        maximumFractionDigits: 0
+    }).format(value);
+}
+
+function aggregate(data, key) {
+    const result = {};
+    data.forEach(d => {
+        const k = d[key] || 'Unknown';
+        result[k] = (result[k] || 0) + Number(d.Sales_Amount || 0);
+    });
+    return result;
+}
+
+const commonLayout = {
+    paper_bgcolor: 'rgba(255,255,255,0)',
+    plot_bgcolor: 'rgba(255,255,255,0)',
+    font: {color: '#0b2447'},
+    margin: {t: 20, r: 20, b: 50, l: 60}
+};
+
+function renderTrend(data) {
+    const grouped = {};
+    data.forEach(d => {
+        grouped[d.Date] = (grouped[d.Date] || 0) + Number(d.Sales_Amount || 0);
+    });
+
+    const dates = Object.keys(grouped).sort((a,b)=>{
+        const [da,ma,ya]=a.split('-').map(Number);
+        const [db,mb,yb]=b.split('-').map(Number);
+        return new Date(ya,ma-1,da)-new Date(yb,mb-1,db);
+    });
+
+    Plotly.newPlot('trendChart', [{
+        x: dates,
+        y: dates.map(d=>grouped[d]),
+        type: 'scatter',
+        mode: 'lines+markers',
+        line: {width: 4},
+        marker: {size: 9},
+        hovertemplate: '%{x}<br>₹%{y:,.0f}<extra></extra>'
+    }], {
+        ...commonLayout,
+        xaxis: {title: 'Date'},
+        yaxis: {title: 'Sales (₹)'}
+    }, {responsive:true});
+}
+
+function renderCategory(data) {
+    const g = aggregate(data, 'Category');
+    Plotly.newPlot('categoryChart', [{
+        x: Object.keys(g),
+        y: Object.values(g),
+        type: 'bar',
+        hovertemplate: '%{x}<br>₹%{y:,.0f}<extra></extra>'
+    }], {
+        ...commonLayout,
+        xaxis: {title:'Category'},
+        yaxis: {title:'Sales (₹)'}
+    }, {responsive:true});
+}
+
+function renderPayment(data) {
+    const g = aggregate(data, 'Payment');
+    Plotly.newPlot('paymentChart', [{
+        labels: Object.keys(g),
+        values: Object.values(g),
+        type: 'pie',
+        hole: 0.6,
+        textinfo: 'label+percent',
+        hovertemplate: '%{label}<br>₹%{value:,.0f}<extra></extra>'
+    }], {
+        paper_bgcolor: 'rgba(255,255,255,0)',
+        font: {color:'#0b2447'},
+        margin:{t:20,r:20,b:20,l:20}
+    }, {responsive:true});
+}
+
+function renderRegion(data) {
+    const g = aggregate(data, 'Region');
+    Plotly.newPlot('regionChart', [{
+        x: Object.values(g),
+        y: Object.keys(g),
+        type: 'bar',
+        orientation: 'h',
+        hovertemplate: '%{y}<br>₹%{x:,.0f}<extra></extra>'
+    }], {
+        ...commonLayout,
+        margin:{t:20,r:20,b:50,l:100},
+        xaxis:{title:'Sales (₹)'},
+        yaxis:{title:'Region'}
+    }, {responsive:true});
+}
+</script>
+
+</body>
+</html>
